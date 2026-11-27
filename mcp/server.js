@@ -26,7 +26,13 @@ if (!email || !password) {
   process.exit(1);
 }
 
-let session = await signIn(ep, apiKey, email, password);
+let session;
+try {
+  session = await signIn(ep, apiKey, email, password);
+} catch (e) {
+  log('فشل الدخول لحساب الموقع: ' + e.message + ' — تأكد من FIREBASE_EMAIL و FIREBASE_PASSWORD (إذا غيّرت كلمة سر الموقع، حدّثها هون كمان)');
+  process.exit(1);
+}
 const getToken = async () => {
   if (Date.now() > session.expiresAt - 5 * 60 * 1000) {
     const r = await refresh(ep, apiKey, session.refreshToken);
