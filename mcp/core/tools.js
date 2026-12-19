@@ -107,12 +107,17 @@ export class DirectUnited extends United {
     const list = await this._fetch('/web/database/list', '{"jsonrpc":"2.0","method":"call","params":{}}');
     let dbName = '';
     try { const r = JSON.parse(list.text).result; if (Array.isArray(r) && r.length === 1) dbName = r[0]; } catch (_) {}
-    if (!dbName) throw new UnitedError('ما قدرت أعرف اسم قاعدة بيانات يونايتد');
+    // يونايتد سكّر قائمة قواعد البيانات (Forbidden) — منستعمل الاسم المعروف
+    if (!dbName) dbName = (this.getCreds() || {}).db || 'unitedexp';
     this.sid = '';
     const r = await this._fetch('/web/session/authenticate', JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { db: dbName, login, password } }));
     let j = null;
     try { j = JSON.parse(r.text); } catch (_) {}
-    if (!(j && j.result && j.result.uid)) throw new UnitedError('يونايتد رفض الدخول — تأكد من UNITED_LOGIN و UNITED_PASSWORD');
+    if (!(j && j.result && j.result.uid)) {
+      const why = j && j.error ? String((j.error.data && j.error.data.message) || j.error.message || '') : '';
+      if (/database|does not exist|KeyError/i.test(why)) throw new UnitedError('اسم قاعدة بيانات يونايتد تغيّر («' + dbName + '» مش موجود) — احكي للمطوّر');
+      throw new UnitedError('يونايتد رفض الدخول — تأكد من UNITED_LOGIN و UNITED_PASSWORD');
+    }
     return j.result;
   }
 

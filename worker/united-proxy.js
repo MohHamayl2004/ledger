@@ -55,7 +55,7 @@ export default {
         return reply({ ok: true, status: r.status });
       }
       if (route === '/rpc') return reply(await rpc(base, sid, body));
-      if (route === '/login') return reply(await login(base, body));
+      if (route === '/login') return reply(await login(base, Object.assign({ db: env.UNITED_DB || '' }, body)));
       if (route === '/logout') {
         if (sid) await rpc(base, sid, { path: '/web/session/destroy', payload: '{"jsonrpc":"2.0","method":"call","params":{}}' });
         return reply({ ok: true });
@@ -100,6 +100,10 @@ async function rpc(base, sid, { path, payload }) {
   return out;
 }
 
+/* يونايتد سكّر صفحة قائمة قواعد البيانات (Forbidden) — فمنستعمل الاسم المعروف
+   إذا ما قدرنا نقرأه. بتقدر تغيّره بمتغيّر UNITED_DB على Cloudflare. */
+const KNOWN_DB = 'unitedexp';
+
 /** بيرجّع اسم قاعدة البيانات (Odoo) — يونايتد عنده وحدة بس */
 async function databaseName(base) {
   const r = await fetch(base + '/web/database/list', {
@@ -119,7 +123,7 @@ async function databaseName(base) {
  */
 async function login(base, { login, password, db }) {
   if (!login || !password) return { ok: false, error: 'اكتب اسم المستخدم وكلمة السر' };
-  const name = String(db || '') || await databaseName(base).catch(() => '');
+  const name = String(db || '') || await databaseName(base).catch(() => '') || KNOWN_DB;
   if (!name) return formLogin(base, { login, password });
 
   const res = await fetch(base + '/web/session/authenticate', {
